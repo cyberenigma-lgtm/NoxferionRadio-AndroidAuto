@@ -115,7 +115,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val res = tts?.setLanguage(Locale("es", "ES"))
+            var res = tts?.setLanguage(Locale("es", "ES"))
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                res = tts?.setLanguage(Locale("es"))
+            }
             ttsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED)
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
@@ -125,7 +128,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 override fun onDone(utteranceId: String?) {
                     isSpeaking = false
                     if (continuousListening) {
-                        mainHandler.postDelayed({ beginRecognizer() }, 250)
+                        mainHandler.postDelayed({ beginRecognizer() }, 300)
                     }
                 }
 
@@ -133,7 +136,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 override fun onError(utteranceId: String?) {
                     isSpeaking = false
                     if (continuousListening) {
-                        mainHandler.postDelayed({ beginRecognizer() }, 300)
+                        mainHandler.postDelayed({ beginRecognizer() }, 350)
                     }
                 }
             })
@@ -164,56 +167,70 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun resetRecognizer() {
+        try { speechRecognizer?.cancel() } catch (_: Exception) {}
+        try { speechRecognizer?.destroy() } catch (_: Exception) {}
+        speechRecognizer = null
+    }
+
     private fun beginRecognizer() {
         mainHandler.post {
             if (!continuousListening || isSpeaking) return@post
-            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                notifyJs("onNativeVoiceState", "unavailable")
-                return@post
-            }
             if (speechRecognizer == null) {
-                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
-                    setRecognitionListener(object : RecognitionListener {
-                        override fun onReadyForSpeech(params: Bundle?) {
-                            notifyJs("onNativeVoiceState", "listening")
-                        }
-                        override fun onBeginningOfSpeech() {}
-                        override fun onRmsChanged(rmsdB: Float) {}
-                        override fun onBufferReceived(buffer: ByteArray?) {}
-                        override fun onEndOfSpeech() {}
-                        override fun onPartialResults(partialResults: Bundle?) {
-                            val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            val txt = list?.firstOrNull()
-                            if (!txt.isNullOrBlank()) notifyJs("onNativeVoicePartial", txt)
-                        }
-                        override fun onEvent(eventType: Int, params: Bundle?) {}
-                        override fun onError(error: Int) {
-                            if (continuousListening && !isSpeaking) {
-                                // Reintentar automáticamente para mantener manos libres permanente
-                                mainHandler.postDelayed({ beginRecognizer() }, 450)
+                try {
+                    speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                        setRecognitionListener(object : RecognitionListener {
+                            override fun onReadyForSpeech(params: Bundle?) {
+                                notifyJs("onNativeVoiceState", "listening")
                             }
-                        }
-                        override fun onResults(results: Bundle?) {
-                            val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            val txt = list?.firstOrNull()
-                            if (!txt.isNullOrBlank()) notifyJs("onNativeVoiceResult", txt)
-                            if (continuousListening && !isSpeaking) {
-                                mainHandler.postDelayed({ beginRecognizer() }, 350)
+                            override fun onBeginningOfSpeech() {}
+                            override fun onRmsChanged(rmsdB: Float) {}
+                            override fun onBufferReceived(buffer: ByteArray?) {}
+                            override fun onEndOfSpeech() {}
+                            override fun onPartialResults(partialResults: Bundle?) {
+                                val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                val txt = list?.firstOrNull()
+                                if (!txt.isNullOrBlank()) notifyJs("onNativeVoicePartial", txt)
                             }
-                        }
-                    })
+                            override fun onEvent(eventType: Int, params: Bundle?) {}
+                            override fun onError(error: Int) {
+                                if (!continuousListening || isSpeaking) return
+                                if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                                    error == SpeechRecognizer.ERROR_CLIENT) {
+                                    resetRecognizer()
+                                    mainHandler.postDelayed({ beginRecognizer() }, 700)
+                                } else {
+                                    mainHandler.postDelayed({ beginRecognizer() }, 400)
+                                }
+                            }
+                            override fun onResults(results: Bundle?) {
+                                val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                val txt = list?.firstOrNull()
+                                if (!txt.isNullOrBlank()) notifyJs("onNativeVoiceResult", txt)
+                                if (continuousListening && !isSpeaking) {
+                                    mainHandler.postDelayed({ beginRecognizer() }, 350)
+                                }
+                            }
+                        })
+                    }
+                } catch (_: Exception) {
+                    notifyJs("onNativeVoiceState", "unavailable")
+                    return@post
                 }
             }
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-ES")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             }
             try {
                 speechRecognizer?.startListening(intent)
             } catch (_: Exception) {
-                if (continuousListening) mainHandler.postDelayed({ beginRecognizer() }, 600)
+                resetRecognizer()
+                if (continuousListening) mainHandler.postDelayed({ beginRecognizer() }, 700)
             }
         }
     }

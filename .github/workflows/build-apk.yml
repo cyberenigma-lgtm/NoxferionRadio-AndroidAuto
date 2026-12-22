@@ -56,21 +56,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2
-          name: "Noxferion Radio — Android Auto (v1.2 · Voz Nativa + Pantalla Completa Horizontal)"
+          tag_name: v1.3
+          name: "Noxferion Radio — Android Auto (v1.3 · Fix Voz Android 11-15 + TTS)"
           body: |
             **Obra registrada en Safe Creative · Código: `2612228029954`**
 
-            ### Novedades v1.2
-            - **Voz manos libres permanente nativa** (`SpeechRecognizer` + `TextToSpeech` `es-ES` en Kotlin): pulsa `🎤 VOZ` una sola vez y permanece activo mientras conduces.
-            - **Pantalla completa horizontal inmersiva** (`sensorLandscape`, `useWideViewPort`, `loadWithOverviewMode`, `textZoom = 100`, `FLAG_KEEP_SCREEN_ON`) adaptada a cualquier tamaño de pantalla Android.
-            - Ajuste a carretera (**Snap-to-Road / OSRM Nearest**), modo **`HOLO | OSCURO | NORMAL`** y filtro estricto DGT (sin radares).
-
-            ### Cómo activarla en Android Auto
-            1. Instala `NoxferionRadio.apk` en tu móvil Android (permitiendo *orígenes desconocidos*).
-            2. En el móvil abre **Ajustes → Android Auto** y pulsa **10 veces en Versión** para activar el modo desarrollador.
-            3. En el menú `⋮ → Ajustes de desarrollador`, activa **Orígenes desconocidos**.
-            4. ¡Listo! **Noxferion Radio** aparecerá en la pantalla de tu coche.
+            ### Correcciones v1.3
+            - Añadido bloque `<queries>` obligatorio en `AndroidManifest.xml` para **Android 11–15** (`RecognitionService` y `TTS_SERVICE`), que antes impedía que `SpeechRecognizer` y `TextToSpeech` se enlazaran.
+            - Recuperación automática ante `ERROR_RECOGNIZER_BUSY` / `ERROR_CLIENT` para mantener el manos libres permanente sin congelarse.
+            - Fallback de idioma `es-ES` → `es` en `TextToSpeech`.
           files: dist/NoxferionRadio.apk
           make_latest: "true"
         env:
