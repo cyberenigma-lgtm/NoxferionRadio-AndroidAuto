@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visor Android Auto — Noxferion Radio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 20%, #1e293b 0%, #070b14 70%);
+    color: #f8fafc;
+    font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; gap: 16px;
+  }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+    background: rgba(15,23,42,.85); border: 1px solid rgba(255,255,255,.14);
+    padding: 10px 16px; border-radius: 999px;
+    font-size: 13px;
+  }
+  .toolbar button {
+    border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.08);
+    color: #f1f5f9; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+    font-weight: 600; font-size: 13px; transition: .15s ease;
+  }
+  .toolbar button.active, .toolbar button:hover {
+    background: #0284c7; border-color: #38bdf8;
+  }
+  .badge {
+    font-size: 11px; color: #7dd3fc; font-weight: 700; letter-spacing: .5px; padding: 0 8px;
+  }
+
+  /* Car Head Unit Bezel */
+  .bezel {
+    width: min(1080px, 96vw);
+    aspect-ratio: 16 / 9;
+    background: #0a0d12;
+    border-radius: 28px;
+    padding: 16px;
+    border: 3px solid #263042;
+    box-shadow: 0 32px 90px rgba(0,0,0,.78), inset 0 1px 0 rgba(255,255,255,.12);
+    display: flex;
+  }
+
+  /* Android Auto Screen */
+  .aa-screen {
+    flex: 1; display: flex; overflow: hidden; border-radius: 16px;
+    background: #12151a; color: #f8fafc;
+    transition: background .25s ease, color .25s ease;
+  }
+  .aa-screen.day {
+    background: #eef2f6; color: #0f172a;
+  }
+
+  /* Left vertical Android Auto Rail */
+  .aa-rail {
+    width: 74px; background: #090b0f;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 16px 0; border-right: 1px solid rgba(255,255,255,.08);
+    color: #e2e8f0; flex-shrink: 0;
+  }
+  .aa-screen.day .aa-rail { background: #1e293b; }
+  .rail-status { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
+  .rail-icons { display: flex; flex-direction: column; gap: 16px; align-items: center; }
+  .rail-btn {
+    width: 46px; height: 46px; border-radius: 50%; border: none;
+    background: rgba(255,255,255,.08); color: #fff; font-size: 20px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background .15s;
+  }
+  .rail-btn.active { background: #1a73e8; }
+  .rail-btn:hover { background: rgba(255,255,255,.18); }
+
+  /* Main content area */
+  .aa-body {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative;
+  }
+
+  /* Android Auto Audio Template View */
+  .aa-view-auto {
+    flex: 1; display: flex; flex-direction: column; padding: 18px 26px 20px; gap: 14px;
+  }
+  .aa-topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .aa-tabs { display: flex; gap: 8px; }
+  .aa-tab {
+    padding: 8px 18px; border-radius: 999px; border: none;
+    background: rgba(148,163,184,.16); color: inherit;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .aa-tab.active { background: #1a73e8; color: #fff; }
+  .aa-live-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 800; color: #ef4444;
+    background: rgba(239,68,68,.14); padding: 6px 12px; border-radius: 999px;
+  }
+  .aa-live-chip::before { content:""; width:8px; height:8px; border-radius:50%; background:#ef4444; }
+
+  .aa-player {
+    flex: 1; display: flex; align-items: center; gap: 32px;
+    padding: 16px 24px; border-radius: 22px;
+    background: linear-gradient(135deg, rgba(26,115,232,.18), rgba(15,23,42,.55));
+    border: 1px solid rgba(255,255,255,.08);
+  }
+  .aa-screen.day .aa-player {
+    background: linear-gradient(135deg, rgba(26,115,232,.12), rgba(255,255,255,.92));
+    border-color: rgba(15,23,42,.1);
+  }
+  .aa-art {
+    width: 210px; height: 210px; border-radius: 20px; object-fit: cover; flex-shrink: 0;
+    box-shadow: 0 18px 42px rgba(0,0,0,.45);
+    border: 2px solid rgba(255,255,255,.16);
+  }
+  .aa-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .aa-station { font-size: 15px; font-weight: 700; color: #38bdf8; letter-spacing: .5px; text-transform: uppercase; }
+  .aa-screen.day .aa-station { color: #1d4ed8; }
+  .aa-title {
+    font-size: clamp(22px, 2.8vw, 34px); font-weight: 800; line-height: 1.15;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .aa-sub { font-size: 16px; opacity: .75; }
+
+  .aa-progress {
+    height: 5px; border-radius: 999px; background: rgba(148,163,184,.28); overflow: hidden; margin-top: 6px;
+  }
+  .aa-progress > div { width: 100%; height: 100%; background: #1a73e8; }
+
+  .aa-controls {
+    display: flex; align-items: center; gap: 18px; margin-top: 8px;
+  }
+  .aa-ctl {
+    border: none; border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(148,163,184,.2); color: inherit; font-size: 22px;
+    width: 58px; height: 58px; transition: transform .12s, background .15s;
+  }
+  .aa-ctl:hover { background: rgba(148,163,184,.35); transform: scale(1.05); }
+  .aa-ctl.play {
+    width: 78px; height: 78px; background: #1a73e8; color: #fff; font-size: 30px;
+    box-shadow: 0 10px 26px rgba(26,115,232,.48);
+  }
+  .aa-status-msg { font-size: 13px; opacity: .7; margin-left: auto; }
+
+  .aa-list {
+    display: none; flex: 1; flex-direction: column; gap: 10px; overflow-y: auto;
+  }
+  .aa-list.open { display: flex; }
+  .aa-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 16px 20px; border-radius: 16px;
+    background: rgba(148,163,184,.12); font-size: 16px; font-weight: 600;
+  }
+  .aa-item small { opacity: .7; font-weight: 500; }
+
+  /* Embedded Web Car Cockpit View (Phone / Android Radio) */
+  .aa-view-web { display: none; flex: 1; width: 100%; height: 100%; border: 0; }
+  .aa-view-web.open { display: block; }
+
+  .note {
+    font-size: 12px; color: #94a3b8; text-align: center; max-width: 900px;
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="badge">SIMULADOR PC</span>
+  <button id="btn-mode-auto" class="active">🚗 Plantilla Android Auto (En marcha)</button>
+  <button id="btn-mode-web">✨ App Móvil / Pantalla Android (coche.html)</button>
+  <button id="btn-theme">🌙 Modo Noche</button>
+</div>
+
+<div class="bezel">
+  <div class="aa-screen" id="aa-screen">
+    <!-- Left Android Auto Dock -->
+    <div class="aa-rail">
+      <div class="rail-status">
+        <span id="aa-clock">--:--</span>
+        <span style="font-size:11px;opacity:.75">5G · GPS</span>
+      </div>
+      <div class="rail-icons">
+        <button class="rail-btn active" title="Noxferion Radio">🎵</button>
+        <button class="rail-btn" title="Mapa (simulado)">🗺️</button>
+        <button class="rail-btn" title="Asistente">🎤</button>
+      </div>
+      <button class="rail-btn" title="Cajón de apps">⠿</button>
+    </div>
+
+    <div class="aa-body">
+      <!-- Official Android Auto Media Template -->
+      <div class="aa-view-auto" id="view-auto">
+        <div class="aa-topbar">
+          <div class="aa-tabs">
+            <button class="aa-tab active" data-tab="live">En directo</button>
+            <button class="aa-tab" data-tab="parrilla">Parrilla</button>
+            <button class="aa-tab" data-tab="info">Info</button>
+          </div>
+          <span class="aa-live-chip">LIVE · 24H</span>
+        </div>
+
+        <div class="aa-player" id="panel-live">
+          <img class="aa-art" src="logo.png" onerror="this.src='https://neuro-os.es/logo.png'" alt="Noxferion Radio">
+          <div class="aa-info">
+            <div class="aa-station">Noxferion Radio</div>
+            <div class="aa-title" id="aa-track">Conectando con la emisión...</div>
+            <div class="aa-sub">Emisión en directo · Audio oficial Media3</div>
+            <div class="aa-progress"><div></div></div>
+            <div class="aa-controls">
+              <button class="aa-ctl" id="aa-vdown" title="Bajar volumen">🔉</button>
+              <button class="aa-ctl play" id="aa-play" title="Reproducir / Pausar">▶</button>
+              <button class="aa-ctl" id="aa-vup" title="Subir volumen">🔊</button>
+              <span class="aa-status-msg" id="aa-msg">Volumen 85%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="aa-list" id="panel-parrilla">
+          <div class="aa-item"><span>📰 06:00 – 09:00 · El Tiempo &amp; Noticias + Mediterráneo / Pangea</span><small>Diario</small></div>
+          <div class="aa-item"><span>🎵 09:00 – 24:00 · Selección Continua Noxferion Radio</span><small>24h</small></div>
+          <div class="aa-item"><span>🌙 00:00 – 06:00 · Sesión Nocturna</span><small>Directo</small></div>
+        </div>
+
+        <div class="aa-list" id="panel-info">
+          <div class="aa-item"><span>Stream HTTPS</span><small>https://radio.neuro-os.es/live.mp3</small></div>
+          <div class="aa-item"><span>Metadatos</span><small>https://radio.neuro-os.es/api/radio-status</small></div>
+          <div class="aa-item"><span>Carátula</span><small>https://neuro-os.es/logo.png</small></div>
+          <div class="aa-item"><span>Servicio Android Auto</span><small>MediaLibraryService (Media3 1.4.1)</small></div>
+        </div>
+      </div>
+
+      <!-- Full Glass Web Cockpit Preview -->
+      <iframe class="aa-view-web" id="view-web" src="about:blank" allow="autoplay; geolocation; microphone"></iframe>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  Este visor simula exactamente la plantilla oficial de audio de Android Auto (reproduciendo el directo real de <b>radio.neuro-os.es/live.mp3</b>).
+  Usa los botones superiores para comparar la <b>Plantilla Android Auto</b> con tu <b>pantalla de cristal coche.html</b>.
+</div>
+
+<script>
+  const STREAM_URL = 'https://radio.neuro-os.es/live.mp3';
+  const STATUS_URL = 'https://radio.neuro-os.es/api/radio-status';
+  const audio = new Audio();
+  audio.preload = 'none';
+  audio.crossOrigin = 'anonymous';
+  audio.volume = 0.85;
+
+  const btnPlay = document.getElementById('aa-play');
+  const msg = document.getElementById('aa-msg');
+
+  function updateClock(){
+    const d = new Date();
+    document.getElementById('aa-clock').textContent =
+      String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
+
+  function setPlaying(on){
+    btnPlay.textContent = on ? '⏸' : '▶';
+    msg.textContent = (on ? 'En directo · ' : 'Pausado · ') + 'Volumen ' + Math.round(audio.volume * 100) + '%';
+  }
+
+  btnPlay.addEventListener('click', () => {
+    if (audio.paused) {
+      if (!audio.src) audio.src = STREAM_URL + '?t=' + Date.now();
+      audio.play().then(() => setPlaying(true)).catch(() => {
+        msg.textContent = 'Error al reproducir el stream';
+      });
+    } else {
+      audio.pause();
+      setPlaying(false);
+    }
+  });
+
+  document.getElementById('aa-vdown').addEventListener('click', () => {
+    audio.volume = Math.max(0, audio.volume - 0.1);
+    setPlaying(!audio.paused);
+  });
+  document.getElementById('aa-vup').addEventListener('click', () => {
+    audio.volume = Math.min(1, audio.volume + 0.1);
+    setPlaying(!audio.paused);
+  });
+
+  async function poll(){
+    try {
+      const r = await fetch(STATUS_URL, { cache: 'no-store' });
+      const d = await r.json();
+      const title = (d && (d.title || d.song || d.now_playing || d.track)) || 'Noxferion Radio en Directo';
+      document.getElementById('aa-track').textContent = title;
+    } catch(_){
+      document.getElementById('aa-track').textContent = 'Noxferion Radio en Directo';
+    }
+  }
+  poll();
+  setInterval(poll, 12000);
+
+  // Tabs inside Android Auto template
+  document.querySelectorAll('.aa-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.aa-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const t = btn.dataset.tab;
+      document.getElementById('panel-live').style.display = t === 'live' ? 'flex' : 'none';
+      document.getElementById('panel-parrilla').classList.toggle('open', t === 'parrilla');
+      document.getElementById('panel-info').classList.toggle('open', t === 'info');
+    });
+  });
+
+  // Switch between Android Auto Template and Web Glass Cockpit
+  const viewAuto = document.getElementById('view-auto');
+  const viewWeb = document.getElementById('view-web');
+  const bAuto = document.getElementById('btn-mode-auto');
+  const bWeb = document.getElementById('btn-mode-web');
+
+  bAuto.addEventListener('click', () => {
+    bAuto.classList.add('active'); bWeb.classList.remove('active');
+    viewAuto.style.display = 'flex';
+    viewWeb.classList.remove('open');
+  });
+  bWeb.addEventListener('click', () => {
+    bWeb.classList.add('active'); bAuto.classList.remove('active');
+    viewAuto.style.display = 'none';
+    if (viewWeb.src === 'about:blank') viewWeb.src = 'https://neuro-os.es/coche.html';
+    viewWeb.classList.add('open');
+  });
+
+  // Day / Night mode
+  const screen = document.getElementById('aa-screen');
+  const btnTheme = document.getElementById('btn-theme');
+  btnTheme.addEventListener('click', () => {
+    const isDay = screen.classList.toggle('day');
+    btnTheme.textContent = isDay ? '☀️ Modo Día' : '🌙 Modo Noche';
+  });
+</script>
+</body>
+</html>
+

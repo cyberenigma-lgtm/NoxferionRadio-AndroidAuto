@@ -1,0 +1,63 @@
+name: Build Noxferion Radio APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/NoxferionRadio.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoxferionRadio-APK
+          path: dist/NoxferionRadio.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-beta
+          name: "Noxferion Radio — Android Auto (Beta)"
+          body: |
+            Descarga directa de **Noxferion Radio** con soporte para **Android Auto** (Media3 + ExoPlayer).
+
+            ### Cómo activarla en Android Auto
+            1. Instala `NoxferionRadio.apk` en tu móvil Android (permitiendo *orígenes desconocidos*).
+            2. En el móvil abre **Ajustes → Android Auto** y pulsa **10 veces en Versión** para activar el modo desarrollador.
+            3. En el menú `⋮ → Ajustes de desarrollador`, activa **Orígenes desconocidos**.
+            4. ¡Listo! **Noxferion Radio** aparecerá en la pantalla de tu coche.
+          files: dist/NoxferionRadio.apk
+          make_latest: "true"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
