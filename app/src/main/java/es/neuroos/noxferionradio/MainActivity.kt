@@ -1,29 +1,73 @@
 package es.neuroos.noxferionradio
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.util.Locale
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var webView: WebView
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var continuousListening = false
+    private var isSpeaking = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val REQ_AUDIO = 1001
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        tts = TextToSpeech(this, this)
+
         webView = WebView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.setGeolocationEnabled(true)
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.textZoom = 100
+            settings.setSupportZoom(false)
+            settings.builtInZoomControls = false
+            settings.displayZoomControls = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setInitialScale(0)
+            addJavascriptInterface(NativeVoiceBridge(), "NoxferionNative")
             webViewClient = WebViewClient()
             webChromeClient = object : WebChromeClient() {
                 override fun onGeolocationPermissionsShowPrompt(
@@ -32,6 +76,7 @@ class MainActivity : AppCompatActivity() {
                 ) {
                     callback?.invoke(origin, true, false)
                 }
+
                 override fun onPermissionRequest(request: PermissionRequest?) {
                     request?.grant(request.resources)
                 }
@@ -40,11 +85,186 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContentView(webView)
+        enableImmersiveFullscreen()
+    }
+
+    private fun enableImmersiveFullscreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let { controller ->
+                controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enableImmersiveFullscreen()
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val res = tts?.setLanguage(Locale("es", "ES"))
+            ttsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED)
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    isSpeaking = true
+                }
+
+                override fun onDone(utteranceId: String?) {
+                    isSpeaking = false
+                    if (continuousListening) {
+                        mainHandler.postDelayed({ beginRecognizer() }, 250)
+                    }
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    isSpeaking = false
+                    if (continuousListening) {
+                        mainHandler.postDelayed({ beginRecognizer() }, 300)
+                    }
+                }
+            })
+        }
+    }
+
+    private fun ensureAudioPermission(): Boolean {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQ_AUDIO)
+        }
+        return granted
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_AUDIO && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (continuousListening) beginRecognizer()
+        } else {
+            notifyJs("onNativeVoiceState", "denied")
+        }
+    }
+
+    private fun beginRecognizer() {
+        mainHandler.post {
+            if (!continuousListening || isSpeaking) return@post
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                notifyJs("onNativeVoiceState", "unavailable")
+                return@post
+            }
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                    setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: Bundle?) {
+                            notifyJs("onNativeVoiceState", "listening")
+                        }
+                        override fun onBeginningOfSpeech() {}
+                        override fun onRmsChanged(rmsdB: Float) {}
+                        override fun onBufferReceived(buffer: ByteArray?) {}
+                        override fun onEndOfSpeech() {}
+                        override fun onPartialResults(partialResults: Bundle?) {
+                            val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            val txt = list?.firstOrNull()
+                            if (!txt.isNullOrBlank()) notifyJs("onNativeVoicePartial", txt)
+                        }
+                        override fun onEvent(eventType: Int, params: Bundle?) {}
+                        override fun onError(error: Int) {
+                            if (continuousListening && !isSpeaking) {
+                                // Reintentar automáticamente para mantener manos libres permanente
+                                mainHandler.postDelayed({ beginRecognizer() }, 450)
+                            }
+                        }
+                        override fun onResults(results: Bundle?) {
+                            val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            val txt = list?.firstOrNull()
+                            if (!txt.isNullOrBlank()) notifyJs("onNativeVoiceResult", txt)
+                            if (continuousListening && !isSpeaking) {
+                                mainHandler.postDelayed({ beginRecognizer() }, 350)
+                            }
+                        }
+                    })
+                }
+            }
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            try {
+                speechRecognizer?.startListening(intent)
+            } catch (_: Exception) {
+                if (continuousListening) mainHandler.postDelayed({ beginRecognizer() }, 600)
+            }
+        }
+    }
+
+    private fun stopRecognizer() {
+        mainHandler.post {
+            continuousListening = false
+            try { speechRecognizer?.stopListening() } catch (_: Exception) {}
+            try { speechRecognizer?.cancel() } catch (_: Exception) {}
+            notifyJs("onNativeVoiceState", "stopped")
+        }
+    }
+
+    private fun notifyJs(fnName: String, value: String) {
+        val safe = JSONObject.quote(value)
+        mainHandler.post {
+            webView.evaluateJavascript("if (window.$fnName) window.$fnName($safe);", null)
+        }
+    }
+
+    inner class NativeVoiceBridge {
+        @JavascriptInterface
+        fun startListening() {
+            continuousListening = true
+            mainHandler.post {
+                if (ensureAudioPermission()) beginRecognizer()
+            }
+        }
+
+        @JavascriptInterface
+        fun stopListening() {
+            stopRecognizer()
+        }
+
+        @JavascriptInterface
+        fun speak(text: String) {
+            if (!ttsReady || text.isBlank()) return
+            mainHandler.post {
+                isSpeaking = true
+                try { speechRecognizer?.stopListening() } catch (_: Exception) {}
+                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nox_${System.currentTimeMillis()}")
+            }
+        }
     }
 
     override fun onDestroy() {
+        continuousListening = false
+        speechRecognizer?.destroy()
+        tts?.stop()
+        tts?.shutdown()
         webView.destroy()
         super.onDestroy()
     }
 }
-
