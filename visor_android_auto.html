@@ -159,6 +159,13 @@
   .aa-view-web { display: none; flex: 1; width: 100%; height: 100%; border: 0; }
   .aa-view-web.open { display: block; }
 
+  /* Safety reminder strip inside visor */
+  .aa-safety-bar {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 8px 16px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    background: rgba(250,204,21,.16); border: 1px solid rgba(250,204,21,.45); color: #fde047;
+  }
+  .aa-screen.day .aa-safety-bar { background: rgba(217,119,6,.12); color: #92400e; border-color: rgba(217,119,6,.4); }
   .note {
     font-size: 12px; color: #94a3b8; text-align: center; max-width: 900px;
   }
@@ -196,10 +203,13 @@
           <div class="aa-tabs">
             <button class="aa-tab active" data-tab="live">En directo</button>
             <button class="aa-tab" data-tab="parrilla">Parrilla</button>
+            <button class="aa-tab" data-tab="trafico">Tráfico / Avisos</button>
             <button class="aa-tab" data-tab="info">Info</button>
           </div>
           <span class="aa-live-chip">LIVE · 24H</span>
         </div>
+
+        <div class="aa-safety-bar">⚠️ Abróchate el cinturón y mantén siempre la vista centrada al frente en la carretera.</div>
 
         <div class="aa-player" id="panel-live">
           <img class="aa-art" src="logo.png" onerror="this.src='https://neuro-os.es/logo.png'" alt="Noxferion Radio">
@@ -221,6 +231,13 @@
           <div class="aa-item"><span>📰 06:00 – 09:00 · El Tiempo &amp; Noticias + Mediterráneo / Pangea</span><small>Diario</small></div>
           <div class="aa-item"><span>🎵 09:00 – 24:00 · Selección Continua Noxferion Radio</span><small>24h</small></div>
           <div class="aa-item"><span>🌙 00:00 – 06:00 · Sesión Nocturna</span><small>Directo</small></div>
+        </div>
+
+        <div class="aa-list" id="panel-trafico">
+          <div class="aa-item" id="aa-road-wx"><span>🌦️ Avisos meteorológicos en carretera</span><small>Cargando Open-Meteo...</small></div>
+          <div class="aa-item"><span>🗺️ Mapa libre (OpenStreetMap · ODbL)</span><small><a href="https://www.openstreetmap.org/" target="_blank" rel="noopener" style="color:#38bdf8">Abrir mapa</a></small></div>
+          <div class="aa-item"><span>🚧 Incidencias oficiales en España (DGT)</span><small><a href="https://infocar.dgt.es/etraffic/" target="_blank" rel="noopener" style="color:#fbbf24">infocar.dgt.es</a></small></div>
+          <div class="aa-item"><span>⚖️ Créditos legales</span><small>© OpenStreetMap · DGT · Open-Meteo</small></div>
         </div>
 
         <div class="aa-list" id="panel-info">
@@ -300,6 +317,22 @@
   poll();
   setInterval(poll, 12000);
 
+  // Live Open-Meteo road safety alerts for Pamplona (default)
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=42.8169&longitude=-1.6432&current=temperature_2m,wind_speed_10m,weather_code&daily=precipitation_probability_max&timezone=Europe%2FMadrid&forecast_days=1')
+    .then(r => r.json())
+    .then(d => {
+      const c = d.current || {};
+      const t = Math.round(c.temperature_2m ?? 0);
+      const w = Math.round(c.wind_speed_10m ?? 0);
+      const p = (d.daily && d.daily.precipitation_probability_max && d.daily.precipitation_probability_max[0]) ?? 0;
+      const alerts = [];
+      if (t <= 2) alerts.push('❄️ Hielo (' + t + '°C)');
+      if (p >= 60) alerts.push('🌧️ Lluvia ' + p + '%');
+      if (w >= 40) alerts.push('💨 Viento ' + w + ' km/h');
+      const el = document.querySelector('#aa-road-wx small');
+      if (el) el.textContent = alerts.length ? alerts.join(' · ') : '✅ Sin alertas graves (' + t + '°C · ' + w + ' km/h)';
+    }).catch(() => {});
+
   // Tabs inside Android Auto template
   document.querySelectorAll('.aa-tab').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -308,6 +341,7 @@
       const t = btn.dataset.tab;
       document.getElementById('panel-live').style.display = t === 'live' ? 'flex' : 'none';
       document.getElementById('panel-parrilla').classList.toggle('open', t === 'parrilla');
+      document.getElementById('panel-trafico').classList.toggle('open', t === 'trafico');
       document.getElementById('panel-info').classList.toggle('open', t === 'info');
     });
   });

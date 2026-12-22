@@ -56,10 +56,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0-beta
-          name: "Noxferion Radio — Android Auto (Beta)"
+          tag_name: v1.1-beta
+          name: "Noxferion Radio — Android Auto (v1.1 Beta · Seguridad + Tráfico)"
           body: |
-            Descarga directa de **Noxferion Radio** con soporte para **Android Auto** (Media3 + ExoPlayer).
+            Descarga directa de **Noxferion Radio v1.1 Beta** con soporte para **Android Auto** (Media3 + ExoPlayer).
+
+            ### Novedades v1.1
+            - Recordatorio de seguridad vial al abrir el modo coche (**cinturón + vista al frente**).
+            - Nuevo botón **🗺️ TRÁFICO** con mapa libre (**OpenStreetMap**, ODbL), avisos de carretera en tiempo real (**Open-Meteo**: hielo, niebla, nieve, lluvia, viento) y enlace directo a las **incidencias oficiales de la DGT**.
+            - 100% libre de APIs con copyright restringido.
 
             ### Cómo activarla en Android Auto
             1. Instala `NoxferionRadio.apk` en tu móvil Android (permitiendo *orígenes desconocidos*).
