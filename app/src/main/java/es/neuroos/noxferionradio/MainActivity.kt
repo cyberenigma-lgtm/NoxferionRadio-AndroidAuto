@@ -3,6 +3,7 @@ package es.neuroos.noxferionradio
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -30,6 +31,9 @@ class MainActivity : AppCompatActivity() {
                     callback: GeolocationPermissions.Callback?
                 ) {
                     callback?.invoke(origin, true, false)
+                }
+                override fun onPermissionRequest(request: PermissionRequest?) {
+                    request?.grant(request.resources)
                 }
             }
             loadUrl("https://neuro-os.es/coche.html")
