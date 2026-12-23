@@ -56,15 +56,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3
-          name: "Noxferion Radio — Android Auto (v1.3 · Fix Voz Android 11-15 + TTS)"
+          tag_name: v1.4
+          name: "Noxferion Radio — Android Auto (v1.4 · Layout Móvil Horizontal + Compatibilidad AA)"
           body: |
             **Obra registrada en Safe Creative · Código: `2612228029954`**
 
-            ### Correcciones v1.3
-            - Añadido bloque `<queries>` obligatorio en `AndroidManifest.xml` para **Android 11–15** (`RecognitionService` y `TTS_SERVICE`), que antes impedía que `SpeechRecognizer` y `TextToSpeech` se enlazaran.
-            - Recuperación automática ante `ERROR_RECOGNIZER_BUSY` / `ERROR_CLIENT` para mantener el manos libres permanente sin congelarse.
-            - Fallback de idioma `es-ES` → `es` en `TextToSpeech`.
+            ### Novedades v1.4
+            - **Ajuste exacto para móviles en horizontal** (`@media (orientation: landscape) and (max-height: 540px)`): barra superior en 1 línea, lista de radios a la izquierda, mapa grande a la derecha y dock inferior de 6 botones completamente visibles.
+            - **Caché de WebView limpiada automáticamente** (`LOAD_NO_CACHE` + `clearCache(true)`) para cargar siempre la última versión de `https://neuro-os.es/coche.html`.
+            - Verificación completa de compatibilidad **Android Auto** (`MediaLibraryService` Media3, `automotive_app_desc.xml`, `<queries>` Android 11–15).
           files: dist/NoxferionRadio.apk
           make_latest: "true"
         env:

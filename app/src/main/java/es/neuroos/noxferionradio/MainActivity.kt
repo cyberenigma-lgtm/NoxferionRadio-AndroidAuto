@@ -57,7 +57,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            clearCache(true)
             settings.setGeolocationEnabled(true)
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
