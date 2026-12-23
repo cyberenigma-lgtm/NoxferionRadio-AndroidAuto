@@ -135,6 +135,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 res = tts?.setLanguage(Locale("es"))
             }
             ttsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED)
+            if (ttsReady) {
+                // Priorizar la voz neuronal / de mayor calidad en español (es-ES)
+                val bestVoice = tts?.voices
+                    ?.filter { it.locale.language == "es" && it.locale.country.equals("ES", ignoreCase = true) }
+                    ?.sortedByDescending { it.quality }
+                    ?.firstOrNull { !it.name.contains("legacy", ignoreCase = true) }
+                    ?: tts?.voices?.firstOrNull { it.locale.language == "es" }
+                if (bestVoice != null) tts?.voice = bestVoice
+                tts?.setSpeechRate(0.96f)
+                tts?.setPitch(1.02f)
+            }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     isSpeaking = true
