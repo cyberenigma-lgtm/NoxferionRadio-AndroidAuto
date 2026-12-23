@@ -56,15 +56,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4
-          name: "Noxferion Radio — Android Auto (v1.4 · Layout Móvil Horizontal + Compatibilidad AA)"
+          tag_name: v1.5
+          name: "Noxferion Radio — Android Auto (v1.5 · GPS en Movimiento + Guía por Voz Real)"
           body: |
             **Obra registrada en Safe Creative · Código: `2612228029954`**
 
-            ### Novedades v1.4
-            - **Ajuste exacto para móviles en horizontal** (`@media (orientation: landscape) and (max-height: 540px)`): barra superior en 1 línea, lista de radios a la izquierda, mapa grande a la derecha y dock inferior de 6 botones completamente visibles.
-            - **Caché de WebView limpiada automáticamente** (`LOAD_NO_CACHE` + `clearCache(true)`) para cargar siempre la última versión de `https://neuro-os.es/coche.html`.
-            - Verificación completa de compatibilidad **Android Auto** (`MediaLibraryService` Media3, `automotive_app_desc.xml`, `<queries>` Android 11–15).
+            ### Correcciones críticas v1.5
+            - Solicitud explícita de permiso **`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`** en tiempo de ejecución en Android 6–15 (sin esto el GPS en movimiento no se activaba dentro del WebView).
+            - Seguimiento real del vehículo en el mapa (`Modo Conducción` automático al trazar ruta o superar 8 km/h).
+            - Guía paso a paso real en español por **OSRM `steps`** con **salidas de rotonda** (*«En la rotonda, toma la 4.ª salida»*), giros (*«gira a la derecha / izquierda»*), **continúa recto** y avisos automáticos por voz a **300 m, 100 m y 30 m**.
           files: dist/NoxferionRadio.apk
           make_latest: "true"
         env:
