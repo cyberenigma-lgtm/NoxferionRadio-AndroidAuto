@@ -188,17 +188,24 @@ class NoxferionMapScreen(carContext: CarContext) : Screen(carContext), SurfaceCa
     }
 
     override fun onGetTemplate(): Template {
+        val layersIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_layers)).build()
         val zoomInIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_zoom_in)).build()
         val zoomOutIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_zoom_out)).build()
         val gpsIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_gps)).build()
 
         // Regla estricta de Jetpack Car App Library (NavigationTemplate):
-        // ActionStrip permite como maximo 1 accion con texto; las demas deben ser solo icono.
+        // ActionStrip permite como maximo 1 accion con texto; las demas solo icono.
         val actionStrip = ActionStrip.Builder()
             .addAction(
                 Action.Builder()
                     .setTitle(if (radioPlaying) "Pausa" else "Radio")
                     .setOnClickListener { toggleRadio() }
+                    .build()
+            )
+            .addAction(
+                Action.Builder()
+                    .setIcon(layersIcon)
+                    .setOnClickListener { renderer.cycleMapMode() }
                     .build()
             )
             .addAction(
@@ -213,17 +220,24 @@ class NoxferionMapScreen(carContext: CarContext) : Screen(carContext), SurfaceCa
                     .setOnClickListener { renderer.zoomOut() }
                     .build()
             )
-            .addAction(
-                Action.Builder()
-                    .setIcon(gpsIcon)
-                    .setOnClickListener { renderer.recenter() }
-                    .build()
-            )
             .build()
 
-        return NavigationTemplate.Builder()
+        val builder = NavigationTemplate.Builder()
             .setActionStrip(actionStrip)
-            .build()
+
+        if (carContext.carAppApiLevel >= 2) {
+            val mapStrip = ActionStrip.Builder()
+                .addAction(
+                    Action.Builder()
+                        .setIcon(gpsIcon)
+                        .setOnClickListener { renderer.recenter() }
+                        .build()
+                )
+                .build()
+            builder.setMapActionStrip(mapStrip)
+        }
+
+        return builder.build()
     }
 }
 
