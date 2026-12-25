@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Visibilidad obligatoria en Android 11+ (API 30+) para SpeechRecognizer y TextToSpeech -->
     <queries>
@@ -20,7 +21,8 @@
     </queries>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
         android:icon="@drawable/noxferion_logo"
         android:label="@string/app_name"
         android:roundIcon="@drawable/noxferion_logo"

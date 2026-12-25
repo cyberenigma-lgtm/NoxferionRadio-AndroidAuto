@@ -97,13 +97,8 @@ class NoxferionMediaService : MediaLibraryService() {
                         .setIsPlayable(true)
                         .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
                         .build()
-                    val current = player.currentMediaItem
-                    if (current != null) {
-                        player.replaceMediaItem(
-                            player.currentMediaItemIndex,
-                            current.buildUpon().setMediaMetadata(updatedMeta).build()
-                        )
-                    }
+                    // Actualiza metadatos sin recargar ni cortar el stream HTTP en directo
+                    player.playlistMetadata = updatedMeta
                 }
                 delay(12_000L)
             }
@@ -111,14 +106,14 @@ class NoxferionMediaService : MediaLibraryService() {
     }
 
     private fun fetchCurrentTrack(): String? {
+        var conn: HttpURLConnection? = null
         return try {
-            val conn = (URL(STATUS_URL).openConnection() as HttpURLConnection).apply {
+            conn = (URL(STATUS_URL).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000
                 readTimeout = 5000
                 setRequestProperty("Cache-Control", "no-cache")
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
             val json = JSONObject(body)
             json.optString("title")
                 .ifBlank { json.optString("song") }
@@ -127,6 +122,8 @@ class NoxferionMediaService : MediaLibraryService() {
                 .ifBlank { null }
         } catch (_: Exception) {
             null
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
         }
     }
 

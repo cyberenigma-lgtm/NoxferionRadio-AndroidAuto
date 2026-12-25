@@ -56,15 +56,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.5
-          name: "Noxferion Radio — Android Auto (v1.5 · GPS en Movimiento + Guía por Voz Real)"
+          tag_name: v1.6
+          name: "Noxferion Radio — Android Auto (v1.6 · Mapas estables + Seguridad + 0 fugas)"
           body: |
             **Obra registrada en Safe Creative · Código: `2612228029954`**
 
-            ### Correcciones críticas v1.5
-            - Solicitud explícita de permiso **`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`** en tiempo de ejecución en Android 6–15 (sin esto el GPS en movimiento no se activaba dentro del WebView).
-            - Seguimiento real del vehículo en el mapa (`Modo Conducción` automático al trazar ruta o superar 8 km/h).
-            - Guía paso a paso real en español por **OSRM `steps`** con **salidas de rotonda** (*«En la rotonda, toma la 4.ª salida»*), giros (*«gira a la derecha / izquierda»*), **continúa recto** y avisos automáticos por voz a **300 m, 100 m y 30 m**.
+            ### Mejoras v1.6
+            - **Mapas y WebGL:** eliminados `LOAD_NO_CACHE` y `clearCache(true)` en arranque, `hardwareAccelerated="true"`, `LAYER_TYPE_HARDWARE` y recuperación `onRenderProcessGone()`.
+            - **Seguridad WebView:** lista blanca estricta `ALLOWED_HOSTS`, `allowFileAccess=false`, `allowContentAccess=false`, `MIXED_CONTENT_NEVER_ALLOW`, `allowBackup="false"`, `POST_NOTIFICATIONS` y permisos de ubicación/micrófono acotados al origen confiable.
+            - **Cero fugas y audio sin cortes:** limpieza completa en `onDestroy()`, `conn.disconnect()` en `finally`, y metadatos en vivo con `player.playlistMetadata` sin `replaceMediaItem()`.
           files: dist/NoxferionRadio.apk
           make_latest: "true"
         env:

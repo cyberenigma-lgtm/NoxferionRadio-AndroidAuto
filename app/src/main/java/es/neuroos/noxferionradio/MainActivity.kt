@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -21,7 +22,9 @@ import android.speech.tts.UtteranceProgressListener
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -42,6 +45,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val REQ_AUDIO = 1001
     private val REQ_LOCATION = 1002
+    private val ALLOWED_HOSTS = setOf("neuro-os.es", "www.neuro-os.es", "radio.neuro-os.es")
+
+    private fun isTrustedOrigin(rawUrl: String?): Boolean {
+        if (rawUrl.isNullOrBlank()) return false
+        return try {
+            val uri = Uri.parse(rawUrl)
+            uri.scheme.equals("https", ignoreCase = true) &&
+                uri.host?.lowercase(Locale.ROOT) in ALLOWED_HOSTS
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,8 +73,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
-            settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            clearCache(true)
+            // Cache normal para que los mapas vectoriales MapLibre no se descarguen de cero cada vez
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.setGeolocationEnabled(true)
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
@@ -67,20 +85,64 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             settings.setSupportZoom(false)
             settings.builtInZoomControls = false
             settings.displayZoomControls = false
+            settings.userAgentString = "${settings.userAgentString} NoxferionRadio/1.6"
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             overScrollMode = View.OVER_SCROLL_NEVER
             setInitialScale(0)
+            WebView.setWebContentsDebuggingEnabled(false)
             addJavascriptInterface(NativeVoiceBridge(), "NoxferionNative")
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val uri = request?.url ?: return true
+                    val host = uri.host?.lowercase(Locale.ROOT)
+                    if (uri.scheme.equals("https", ignoreCase = true) && host in ALLOWED_HOSTS) {
+                        return false
+                    }
+                    // Bloquea navegaciones externas dentro del WebView con puente JS privilegiado
+                    if (uri.scheme.equals("https", ignoreCase = true)) {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        } catch (_: Exception) {}
+                    }
+                    return true
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: RenderProcessGoneDetail?
+                ): Boolean {
+                    // Recuperacion segura si Android mata el renderer WebGL del mapa por RAM
+                    mainHandler.post {
+                        try { view?.reload() } catch (_: Exception) {}
+                    }
+                    return true
+                }
+            }
             webChromeClient = object : WebChromeClient() {
                 override fun onGeolocationPermissionsShowPrompt(
                     origin: String?,
                     callback: GeolocationPermissions.Callback?
                 ) {
-                    callback?.invoke(origin, true, false)
+                    val hasLoc =
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    val allowed = hasLoc && isTrustedOrigin(origin)
+                    callback?.invoke(origin, allowed, allowed)
                 }
 
                 override fun onPermissionRequest(request: PermissionRequest?) {
-                    request?.grant(request.resources)
+                    if (request == null || !isTrustedOrigin(request.origin?.toString())) {
+                        request?.deny()
+                        return
+                    }
+                    val safeResources = request.resources.filter {
+                        it == PermissionRequest.RESOURCE_AUDIO_CAPTURE ||
+                            it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID
+                    }.toTypedArray()
+                    if (safeResources.isNotEmpty()) request.grant(safeResources) else request.deny()
                 }
             }
             loadUrl("https://neuro-os.es/coche.html")
@@ -306,10 +368,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         continuousListening = false
-        speechRecognizer?.destroy()
-        tts?.stop()
-        tts?.shutdown()
-        webView.destroy()
+        mainHandler.removeCallbacksAndMessages(null)
+        resetRecognizer()
+        try { tts?.setOnUtteranceProgressListener(null) } catch (_: Exception) {}
+        try { tts?.stop() } catch (_: Exception) {}
+        try { tts?.shutdown() } catch (_: Exception) {}
+        tts = null
+        try {
+            webView.stopLoading()
+            webView.removeJavascriptInterface("NoxferionNative")
+            webView.loadUrl("about:blank")
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            webView.destroy()
+        } catch (_: Exception) {}
         super.onDestroy()
     }
 }
