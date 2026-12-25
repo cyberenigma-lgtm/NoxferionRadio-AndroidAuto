@@ -56,15 +56,16 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6
-          name: "Noxferion Radio — Android Auto (v1.6 · Mapas estables + Seguridad + 0 fugas)"
+          tag_name: v2.0
+          name: "Noxferion Radio — Android Auto (v2.0 · Mapa Nativo en Pantalla del Coche + Radio)"
           body: |
             **Obra registrada en Safe Creative · Código: `2612228029954`**
 
-            ### Mejoras v1.6
-            - **Mapas y WebGL:** eliminados `LOAD_NO_CACHE` y `clearCache(true)` en arranque, `hardwareAccelerated="true"`, `LAYER_TYPE_HARDWARE` y recuperación `onRenderProcessGone()`.
-            - **Seguridad WebView:** lista blanca estricta `ALLOWED_HOSTS`, `allowFileAccess=false`, `allowContentAccess=false`, `MIXED_CONTENT_NEVER_ALLOW`, `allowBackup="false"`, `POST_NOTIFICATIONS` y permisos de ubicación/micrófono acotados al origen confiable.
-            - **Cero fugas y audio sin cortes:** limpieza completa en `onDestroy()`, `conn.disconnect()` en `finally`, y metadatos en vivo con `player.playlistMetadata` sin `replaceMediaItem()`.
+            ### Novedades v2.0
+            - **Mapa nativo en la pantalla del coche (`CarAppService` + `NavigationTemplate`):** renderizador oscuro OpenStreetMap / CartoDB Dark Matter directamente sobre el `Surface` de Android Auto (**0 €**, sin API key de Google).
+            - **Controles en coche:** botón directo de **Radio / Pausa**, **Zoom + / −**, **centrar GPS**, **velocidad en km/h** y **título en directo** superpuesto.
+            - **Caché y cero fugas:** caché LRU acotada en RAM (`48` tiles / ~12 MB máx.) + disco (`nox_tiles`), `Executor` de 2 hilos liberado en `onDestroy()` y liberación limpia de `LocationManager` y `MediaController`.
+            - **Seguridad y estabilidad de `v1.6` incluidas:** lista blanca `ALLOWED_HOSTS`, `allowBackup="false"`, `POST_NOTIFICATIONS` y metadatos en vivo sin cortar el stream.
           files: dist/NoxferionRadio.apk
           make_latest: "true"
         env:

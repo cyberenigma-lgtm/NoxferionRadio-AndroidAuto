@@ -11,8 +11,8 @@ android {
         applicationId = "es.neuroos.noxferionradio"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.6.0"
+        versionCode = 8
+        versionName = "2.0.0"
     }
 
     buildTypes {
@@ -42,5 +42,6 @@ dependencies {
     implementation("androidx.media3:media3-common:1.4.1")
     implementation("com.google.guava:guava:32.1.3-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.car.app:app:1.4.0")
 }
 
