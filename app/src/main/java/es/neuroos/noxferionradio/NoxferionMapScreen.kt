@@ -18,9 +18,11 @@ import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.MediaMetadata
@@ -186,6 +188,12 @@ class NoxferionMapScreen(carContext: CarContext) : Screen(carContext), SurfaceCa
     }
 
     override fun onGetTemplate(): Template {
+        val zoomInIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_zoom_in)).build()
+        val zoomOutIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_zoom_out)).build()
+        val gpsIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_gps)).build()
+
+        // Regla estricta de Jetpack Car App Library (NavigationTemplate):
+        // ActionStrip permite como maximo 1 accion con texto; las demas deben ser solo icono.
         val actionStrip = ActionStrip.Builder()
             .addAction(
                 Action.Builder()
@@ -195,19 +203,19 @@ class NoxferionMapScreen(carContext: CarContext) : Screen(carContext), SurfaceCa
             )
             .addAction(
                 Action.Builder()
-                    .setTitle("+")
+                    .setIcon(zoomInIcon)
                     .setOnClickListener { renderer.zoomIn() }
                     .build()
             )
             .addAction(
                 Action.Builder()
-                    .setTitle("−")
+                    .setIcon(zoomOutIcon)
                     .setOnClickListener { renderer.zoomOut() }
                     .build()
             )
             .addAction(
                 Action.Builder()
-                    .setTitle("GPS")
+                    .setIcon(gpsIcon)
                     .setOnClickListener { renderer.recenter() }
                     .build()
             )
@@ -218,3 +226,4 @@ class NoxferionMapScreen(carContext: CarContext) : Screen(carContext), SurfaceCa
             .build()
     }
 }
+

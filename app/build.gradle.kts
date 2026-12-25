@@ -11,8 +11,8 @@ android {
         applicationId = "es.neuroos.noxferionradio"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "2.0.0"
+        versionCode = 9
+        versionName = "2.0.1"
     }
 
     buildTypes {
