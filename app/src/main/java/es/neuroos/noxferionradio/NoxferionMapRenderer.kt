@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -42,7 +44,7 @@ class NoxferionMapRenderer(context: Context) {
         private const val DEFAULT_LON = -1.6458
     }
 
-    private val diskDir = File(context.cacheDir, "nox_tiles").apply { mkdirs() }
+    private val diskDir = File(context.cacheDir, "nox_tiles_v2").apply { mkdirs() }
     private val memCache = LruCache<String, Bitmap>(MAX_RAM_TILES)
     private val inFlight = Collections.synchronizedSet(mutableSetOf<String>())
     private val executor = Executors.newFixedThreadPool(2)
@@ -112,6 +114,18 @@ class NoxferionMapRenderer(context: Context) {
     }
     private val tileRectDst = Rect()
     private val arrowPath = Path()
+    // Filtro nocturno oscuro (invierte + tine en azul noche/cyan para OSM 100% gratis sin API key)
+    private val darkTilePaint = Paint().apply {
+        val invert = ColorMatrix(
+            floatArrayOf(
+                -0.82f, 0f,     0f,     0f, 212f,
+                0f,    -0.80f,  0f,     0f, 218f,
+                0f,     0f,    -0.68f,  0f, 232f,
+                0f,     0f,     0f,     1f, 0f
+            )
+        )
+        colorFilter = ColorMatrixColorFilter(invert)
+    }
 
     fun setSurface(s: Surface?, width: Int, height: Int) {
         surface = s
@@ -194,7 +208,7 @@ class NoxferionMapRenderer(context: Context) {
                     tileRectDst.set(drawX, drawY, drawX + TILE_SIZE, drawY + TILE_SIZE)
                     val bmp = getTileBitmap(zoom, tx, ty)
                     if (bmp != null && !bmp.isRecycled) {
-                        canvas.drawBitmap(bmp, null, tileRectDst, null)
+                        canvas.drawBitmap(bmp, null, tileRectDst, darkTilePaint)
                     } else {
                         canvas.drawRect(tileRectDst, gridPaint)
                     }
@@ -275,12 +289,11 @@ class NoxferionMapRenderer(context: Context) {
             executor.execute {
                 var conn: HttpURLConnection? = null
                 try {
-                    val sub = charArrayOf('a', 'b', 'c')[(x + y) % 3]
-                    val url = URL("https://$sub.basemaps.cartocdn.com/dark_all/$z/$x/$y.png")
+                    val url = URL("https://tile.openstreetmap.org/$z/$x/$y.png")
                     conn = (url.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 5000
-                        readTimeout = 5000
-                        setRequestProperty("User-Agent", "NoxferionRadio/2.0 (AndroidAuto)")
+                        connectTimeout = 6000
+                        readTimeout = 6000
+                        setRequestProperty("User-Agent", "NoxferionRadio/2.0.2 (https://radio.neuro-os.es)")
                     }
                     if (conn.responseCode == 200) {
                         val bytes = conn.inputStream.use { it.readBytes() }
